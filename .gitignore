@@ -1,0 +1,31 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.nupkg
+*.snupkg
+*.cache
+*.log
+Logs/
+
+# Secrets & Environment Configuration
+appsettings.json
+appsettings.*.json
+!appsettings.Example.json
+.env
+.env.*
+Properties/PublishProfiles/
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json

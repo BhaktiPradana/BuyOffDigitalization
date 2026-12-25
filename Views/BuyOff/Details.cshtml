@@ -1,0 +1,296 @@
+@using Dapper
+@using Microsoft.Data.SqlClient
+@model BuyOff.Models.BuyOffForm
+@{ViewData["Title"] = "Review Stencil Qualification";
+    string creatorName = Model.CreatedBy;
+    try
+    {
+        using (var db = new SqlConnection(Context.RequestServices.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection")))
+        {
+            var user = db.QueryFirstOrDefault("SELECT FullName FROM Users WHERE EmployeeBadgeNumber = @Badge OR FullName = @Badge", new { Badge = Model.CreatedBy });
+            if (user != null) creatorName = user.FullName;
+        }
+    }
+    catch {  }
+}
+
+@functions {
+    public List<string> GetPhotosFromColumns(BuyOff.Models.BuyOffForm model, string fieldPrefix)
+    {
+        var list = new List<string>();
+        for (int i = 1; i <= 10; i++)
+        {
+            var prop = model.GetType().GetProperty($"{fieldPrefix}_Photo{i}");
+            var val = prop?.GetValue(model, null)?.ToString();
+
+            if (!string.IsNullOrWhiteSpace(val))
+            {
+                list.Add(val);
+            }
+        }
+        return list;
+    }
+}
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="text-dark fw-bold">Review Checklist: @Model.ModelName</h4>
+        <div class="d-flex gap-2">
+            @if (Model.Status?.ToUpper() == "DRAFT")
+            {
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning shadow-sm">
+                    <i class="bi bi-pencil-square"></i> Edit
+                </a>
+            }
+            @if (Model.CreatedBy == User.Identity.Name && !User.IsInRole("Engineer") && !User.IsInRole("Manager"))
+            {
+                <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Hapus data ini secara permanen?');" style="display:inline;">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-danger shadow-sm">
+                        <i class="bi bi-trash"></i> Delete
+                    </button>
+                </form>
+            }
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary shadow-sm">
+                <i class="bi bi-arrow-left"></i> Back to List
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-4">
+            <div class="row mb-4">
+                <div class="col-md-6 border-end">
+                    <table class="table table-sm table-borderless">
+                        <tr><td width="40%" class="text-muted">Customer</td><td>: <strong>@Model.Customer</strong></td></tr>
+                        <tr><td class="text-muted">Model Name</td><td>: <strong>@Model.ModelName</strong></td></tr>
+                        <tr><td class="text-muted">Revision</td><td>: @Model.Revision</td></tr>
+                        <tr><td class="text-muted">Vendor Name</td><td>: @Model.VendorName</td></tr>
+                        <tr><td class="text-muted">Vendor Ref No</td><td>: @Model.VendorRefNo</td></tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <table class="table table-sm table-borderless">
+                        <tr><td width="40%" class="text-muted">Fabrication Date</td><td>: @(Model.FabricationDate?.ToString("dd MMM yyyy") ?? "-")</td></tr>
+                        <tr><td class="text-muted">Tooling Type</td><td>: @Model.ToolingType</td></tr>
+                        <tr><td class="text-muted">Thickness</td><td>: @Model.StencilThickness</td></tr>
+                        <tr>
+                            <td class="text-muted">Current Status</td>
+                            <td>
+                                :
+                                @{string displayStatusText = Model.Status ?? "DRAFT";
+                                    string mainBadgeClass = "bg-secondary";
+
+                                    if (displayStatusText == "APPROVED") { mainBadgeClass = "bg-success"; }
+                                    else if (displayStatusText == "SUBMITTED") { displayStatusText = "PENDING APPROVAL"; mainBadgeClass = "bg-info text-dark"; }
+                                    else if (displayStatusText.StartsWith("PENDING")) { mainBadgeClass = "bg-warning text-dark"; displayStatusText = displayStatusText.Replace("_", " "); }
+}
+                                <span class="badge @mainBadgeClass" style="font-size: 0.9rem;">@displayStatusText</span>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle">
+                    <thead class="table-light">
+                        <tr class="text-center">
+                            <th>Item Description</th>
+                            <th>Expected Result</th>
+                            <th width="15%">Pass/Fail</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <strong>Artwork (checkplot) from Supplier</strong>
+                                <ul class="mb-0 mt-1 small">
+                                    <li>fiducial</li>
+                                    <li>opening/aperture</li>
+                                </ul>
+                            </td>
+                            <td>Matching with stencil and PCB</td>
+                            <td class="text-center">@(Model.Pass_Artwork ? "✅ PASS" : "❌ FAIL")</td>
+                        </tr>
+                        <tr>
+                            <td>Stencil opening/aperture against PCB</td>
+                            <td>Matching with stencil</td>
+                            <td class="text-center">@(Model.Pass_OpeningStencil ? "✅ PASS" : "❌ FAIL")</td>
+                        </tr>
+                        <tr>
+                            <td rowspan="6" class="fw-bold bg-light text-center">Stencil Inspection</td>
+                            <td>Stencil opening is correct</td>
+                            <td class="text-center">@(Model.Pass_InspCorrect ? "✅ PASS" : "❌ FAIL")</td>
+                        </tr>
+                        <tr><td>Stencil frame is not warped</td><td class="text-center">@(Model.Pass_FrameNotWarped ? "✅ PASS" : "❌ FAIL")</td></tr>
+                        <tr><td>Mounting orientation</td><td class="text-center">@(Model.Pass_MountingOrient ? "✅ PASS" : "❌ FAIL")</td></tr>
+                        <tr><td>No Damage</td><td class="text-center">@(Model.Pass_NoDamage ? "✅ PASS" : "❌ FAIL")</td></tr>
+                        <tr><td>No Scratch</td><td class="text-center">@(Model.Pass_NoScratch ? "✅ PASS" : "❌ FAIL")</td></tr>
+                        <tr><td>No Dented</td><td class="text-center">@(Model.Pass_NoDented ? "✅ PASS" : "❌ FAIL")</td></tr>
+                        <tr>
+                            <td rowspan="5" class="fw-bold bg-light text-center">Stencil Tension (30 - 50 N/cm)</td>
+                            <td>Point 1: <strong>@Model.Tension_1</strong></td>
+                            <td class="text-center">@(Model.Pass_Tension_1 ? "✅ PASS" : "❌ FAIL")</td>
+                        </tr>
+                        <tr><td>Point 2: <strong>@Model.Tension_2</strong></td><td class="text-center">@(Model.Pass_Tension_2 ? "✅ PASS" : "❌ FAIL")</td></tr>
+                        <tr><td>Point 3: <strong>@Model.Tension_3</strong></td><td class="text-center">@(Model.Pass_Tension_3 ? "✅ PASS" : "❌ FAIL")</td></tr>
+                        <tr><td>Point 4: <strong>@Model.Tension_4</strong></td><td class="text-center">@(Model.Pass_Tension_4 ? "✅ PASS" : "❌ FAIL")</td></tr>
+                        <tr><td>Point 5: <strong>@Model.Tension_5</strong></td><td class="text-center">@(Model.Pass_Tension_5 ? "✅ PASS" : "❌ FAIL")</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="bg-light p-3 rounded border mb-4">
+                <strong>Decision:</strong> Stencil Qualify to use? <span class="fw-bold text-primary">@Model.StencilQualify</span>
+            </div>
+
+            <h6 class="fw-bold mt-4 text-primary"><i class="bi bi-images me-2"></i>Attachment Photos (Multi-Column Display)</h6>
+            <div class="p-3 border rounded bg-white shadow-sm">
+                <div class="row g-3">
+                    @{var photoCategories = new Dictionary<string, string> {
+                                        { "Artwork", "Artwork" }, { "Opening Stencil", "OpeningStencil" },
+                                        { "Inspection Correct", "InspCorrect" }, { "Frame Not Warped", "FrameNotWarped" },
+                                        { "Mounting Orientation", "MountingOrient" }, { "No Damage", "NoDamage" },
+                                        { "No Scratch", "NoScratch" }, { "No Dented", "NoDented" }
+                                        };
+}
+
+                    @foreach (var cat in photoCategories)
+                    {
+                        var photos = GetPhotosFromColumns(Model, cat.Value);
+                        if (photos.Any())
+                        {
+                            <div class="col-12 mb-3">
+                                <div class="small fw-bold text-secondary border-bottom mb-2 pb-1 text-uppercase">@cat.Key Photos</div>
+                                <div class="d-flex flex-wrap gap-3">
+                                    @foreach (var path in photos)
+                                    {
+                                        var imgUrl = Url.Action("GetImage", "BuyOff", new { fileName = path });
+                                        <div class="photo-card">
+                                            <a href="@imgUrl" target="_blank">
+                                                <img src="@imgUrl" class="img-thumbnail shadow-sm"
+                                                     style="height:130px; width:130px; object-fit:cover; transition: transform .2s;"
+                                                     onmouseover="this.style.transform='scale(1.08)'"
+                                                     onmouseout="this.style.transform='scale(1)'"
+                                                     onerror="this.src='/images/no-image.png'" />
+                                            </a>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+
+            <h6 class="fw-bold mt-5"><i class="bi bi-clock-history me-2"></i>Approval History (Audit Log)</h6>
+            <div class="card shadow-sm border-0 mb-5 overflow-hidden">
+                <div class="card-body p-0">
+                    <table class="table table-sm table-hover mb-0 align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th class="ps-3" style="width: 20%">Date & Time</th>
+                                <th style="width: 20%">User (Badge)</th>
+                                <th style="width: 20%">Action</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{try
+                                {
+                                    using var dbLog = new SqlConnection(Context.RequestServices.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection"));
+                                    var logs = dbLog.Query("SELECT * FROM ApprovalLogs WHERE FormId = @Id ORDER BY ActionDate DESC", new { Id = Model.Id });
+
+                                    if (logs != null && logs.Any())
+                                    {
+                                        foreach (var log in logs)
+                                        {
+                                            <tr>
+                                                <td class="ps-3 small">@log.ActionDate.ToString("dd MMM yyyy HH:mm")</td>
+                                                <td><span class="badge bg-light text-dark border">@log.ApproverBadge</span></td>
+                                                <td>
+                                                    @{
+                                                        string logStatusRaw = log.Status ?? "";
+                                                        string logBadgeClass = logStatusRaw.Contains("APPROVED") ? "bg-success" :
+                                                        logStatusRaw.Contains("VERIFIED") ? "bg-info text-dark" : "bg-secondary";
+                                                    }
+                                                    <span class="badge @logBadgeClass">@logStatusRaw.Replace("FIXTURE_", "").Replace("_", " ")</span>
+                                                </td>
+                                                <td class="small text-muted">@log.Comment</td>
+                                            </tr>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <tr><td colspan="4" class="text-center text-muted py-3">No history recorded yet.</td></tr>
+                                    }
+                                }
+                                catch (Exception exLog)
+                                {
+                                    <tr><td colspan="4" class="text-center text-danger py-3">Error loading audit log: @exLog.Message</td></tr>
+                                }
+}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="border-top pt-4">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <small class="text-muted d-block mb-1">
+                            <i class="bi bi-person-fill"></i> Requested By: <strong>@creatorName</strong> (@Model.CreatedAt.ToString("g"))
+                        </small>
+                        <small class="text-muted d-block mb-1">
+                            <i class="bi bi-person-check-fill"></i> Engineer:
+                            @if (Model.EngineerAppDate != null)
+                            {
+                                <span class="text-success"><strong>@Model.VerifiedBy</strong> (@Model.EngineerAppDate?.ToString("g"))</span>
+                            }
+                            else
+                            {
+
+                                <span class="fst-italic text-warning">Pending Verification</span>
+                            }
+                        </small>
+                        <small class="text-muted d-block">
+                            <i class="bi bi-person-badge-fill"></i> Manager:
+                            @if (Model.ManagerAppDate != null)
+                            {
+                                <span class="text-success"><strong>@Model.ApprovedBy</strong> (@Model.ManagerAppDate?.ToString("g"))</span>
+                            }
+                            else
+                            {
+
+                                <span class="fst-italic text-warning">Pending Approval</span>
+                            }
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    @if (Model.Status?.ToUpper() == "PENDING_ENGINEER" || Model.Status?.ToUpper() == "PENDING_MANAGER")
+    {
+        bool canApprove = false;
+        if (User.IsInRole("Engineer") && Model.Status.ToUpper() == "PENDING_ENGINEER") { canApprove = true; }
+        if (User.IsInRole("Manager") && Model.Status.ToUpper() == "PENDING_MANAGER") { canApprove = true; }
+
+        if (canApprove)
+        {
+            <div class="card border-primary mb-5 shadow-sm border-2">
+                <div class="card-body bg-light text-center">
+                    <h5 class="card-title text-primary fw-bold"><i class="bi bi-shield-check"></i> Approval Action Required</h5>
+                    <p class="card-text">Status saat ini: <span class="badge bg-warning text-dark">@Model.Status.Replace("_", " ")</span></p>
+                    <form asp-controller="BuyOff" asp-action="Approve" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="formId" value="@Model.Id" />
+                        <button type="submit" class="btn btn-success btn-lg px-5 shadow-lg fw-bold">
+                            <i class="bi bi-check-circle-fill"></i> APPROVE NOW
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+    }
+</div>

@@ -1,0 +1,662 @@
+@model BuyOff.Models.FixtureBuyOffForm
+@{ViewData["Title"] = "Fixture & Tooling Buy Off";
+}
+
+<style>.section-header {
+        background: #f1f4f7;
+        padding: 10px 15px;
+        font-weight: bold;
+        border-left: 5px solid #0d6efd;
+        margin-top: 25px;
+        margin-bottom: 15px;
+        text-transform: uppercase;
+    }
+
+    .table-dynamic thead {
+        background: #e9ecef;
+        font-size: 0.85rem;
+    }
+
+    .chk-col {
+        width: 80px;
+        text-align: center;
+    }
+
+    .preview-img {
+        width: 60px;
+        height: 60px;
+        object-fit: cover;
+        border-radius: 5px;
+        border: 1px solid #ddd;
+        margin: 2px;
+    }
+
+    .photo-wrapper {
+        position: relative;
+        display: inline-block;
+    }
+
+    .remove-preview {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        background: red;
+        color: white;
+        border-radius: 50%;
+        width: 18px;
+        height: 18px;
+        font-size: 12px;
+        text-align: center;
+        cursor: pointer;
+        line-height: 16px;
+        font-weight: bold;
+    }
+
+    .local-preview {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 5px;
+    }
+    .camera-container {
+        position: relative;
+        background: #000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        width: 100%;
+        overflow: hidden;
+    }
+
+    #video {
+        width: 100%;
+        max-height: 65vh;
+        background: #000;
+        display: block;
+    }
+
+    .modal-dialog-centered {
+        display: flex;
+        align-items: center;
+        min-height: calc(100% - 1rem);
+    }
+</style>
+
+<div class="container py-4">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white text-center py-3">
+            <h4 class="mb-0">FIXTURE & TOOLING BUY OFF FORM</h4>
+        </div>
+
+        <form asp-action="Save" method="post" enctype="multipart/form-data" id="fixtureForm" class="p-4">
+            <input type="hidden" name="Id" value="@Model.Id" />
+            <input type="hidden" name="TestResultsData" id="TestResultsData" value="@Model.TestResultsData" />
+            <input type="hidden" name="OutstandingIssuesData" id="OutstandingIssuesData" value="@Model.OutstandingIssuesData" />
+
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Originator</label>
+                    <input name="Originator" value="@Model.Originator" class="form-control form-control-sm bg-light" readonly />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold">Date</label>
+                    <input type="date" name="Date" value="@Model.Date.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold">Fixture/Tooling Description</label>
+                    <input name="FixtureDescription" value="@Model.FixtureDescription" class="form-control form-control-sm" required placeholder="e.g. Router Jig, ICT Fixture" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold">Fixture/Tooling Serial Number</label>
+                    <input name="SerialNumber" value="@Model.SerialNumber" class="form-control form-control-sm" required placeholder="S/N" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-bold">Vendor</label>
+                    <input name="Vendor" value="@Model.Vendor" class="form-control form-control-sm" required />
+                </div>
+            </div>
+
+            <div class="section-header">1. Workmanship & Special Criteria</div>
+            <div class="table-responsive">
+                <table class="table table-bordered align-middle small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Parameter</th>
+                            <th class="chk-col">Yes/No</th>
+                            <th>Remarks</th>
+                            <th style="width: 300px;">Add Photo & Camera</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Compliant to Workmanship Standard?</td>
+                            <td class="text-center">
+                                <select name="CompliantWorkmanship" class="form-select form-select-sm">
+                                    <option value="Yes" selected="@(Model.CompliantWorkmanship ? "selected" : null)">Yes</option>
+                                    <option value="No" selected="@(!Model.CompliantWorkmanship ? "selected" : null)">No</option>
+                                </select>
+                            </td>
+                            <td><textarea name="RemarksWorkmanship" class="form-control form-control-sm" rows="1">@Model.RemarksWorkmanship</textarea></td>
+                            <td>
+                                <div id="photo_area_Workmanship" class="photo-container-main">
+                                    <div class="existing-photos mb-2">
+                                        @if (!string.IsNullOrEmpty(Model.PhotoWorkmanship))
+                                        {
+                                            @foreach (var path in Model.PhotoWorkmanship.Split(','))
+                                            {
+                                                <div class="photo-wrapper">
+                                                    <img src="@Url.Action("GetImage", "Fixture", new { fileName = path })" class="preview-img" />
+                                                    <input type="hidden" name="ExistingPhoto_Workmanship" value="@path" />
+                                                    <span class="remove-preview" onclick="this.parentElement.remove()">×</span>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+
+                                    <div class="new-photo-inputs">
+                                        <div class="photo-row mb-1" id="row_Workmanship_default">
+                                            <div class="d-flex gap-1">
+                                                <input type="file" name="File_Workmanship" class="form-control form-control-sm" accept="image/*" multiple onchange="previewImages(this)" />
+                                                <button type="button" class="btn btn-sm btn-info text-white" onclick="openCameraModal('Workmanship', 'row_Workmanship_default')">
+                                                    <i class="bi bi-camera"></i>
+                                                </button>
+                                            </div>
+                                            <div class="local-preview"></div>
+                                        </div>
+                                    </div>
+
+                                    <button type="button" class="btn btn-sm btn-link p-0" onclick="addPhotoRow('Workmanship')">
+                                        <i class="bi bi-plus-circle"></i> Add row
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                Compliant with special criteria?
+                                <div class="mt-2 d-flex gap-3">
+                                    <span>
+                                        ESD:
+                                        <select name="ESDStatus" id="ESDStatus" class="form-select-sm auto-calc">
+                                            <option value="Yes" selected="@(Model.ESDStatus == "Yes")">Yes</option>
+                                            <option value="No" selected="@(Model.ESDStatus == "No")">No</option>
+                                            <option value="N/A" selected="@(Model.ESDStatus == "N/A")">N/A</option>
+                                        </select>
+                                    </span>
+                                    <span>
+                                        RoHS:
+                                        <select name="RoHSStatus" id="RoHSStatus" class="form-select-sm auto-calc">
+                                            <option value="Yes" selected="@(Model.RoHSStatus == "Yes")">Yes</option>
+                                            <option value="No" selected="@(Model.RoHSStatus == "No")">No</option>
+                                            <option value="N/A" selected="@(Model.RoHSStatus == "N/A")">N/A</option>
+                                        </select>
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <select name="CompliantSpecialCriteria" id="CompliantSpecialCriteria"
+                                        class="form-select form-select-sm bg-light"
+                                        style="pointer-events: none; touch-action: none;" tabindex="-1">
+                                    <option value="Yes" selected="@(Model.CompliantSpecialCriteria)">Yes</option>
+                                    <option value="No" selected="@(!Model.CompliantSpecialCriteria)">No</option>
+                                </select>
+                                <small class="text-muted">* Auto-calculated based on ESD & RoHS</small>
+                            </td>
+                            <td><textarea name="RemarksSpecialCriteria" class="form-control form-control-sm" rows="1">@Model.RemarksSpecialCriteria</textarea></td>
+                            <td>
+                                <div class="existing-photos mb-2">
+                                    @if (!string.IsNullOrEmpty(Model.PhotoSpecialCriteria))
+                                    {
+                                        @foreach (var path in Model.PhotoSpecialCriteria.Split(','))
+                                        {
+                                            <div class="photo-wrapper">
+                                                <img src="@Url.Action("GetImage", "Fixture", new { fileName = path })" class="preview-img" />
+                                                <input type="hidden" name="ExistingPhoto_SpecialCriteria" value="@path" />
+                                                <span class="remove-preview" onclick="this.parentElement.remove()">×</span>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <input type="file" name="File_SpecialCriteria" class="form-control form-control-sm" accept="image/*" multiple onchange="previewImages(this)" />
+                                    <button type="button" class="btn btn-sm btn-info text-white" onclick="openCameraModal('SpecialCriteria')"><i class="bi bi-camera"></i></button>
+                                </div>
+                                <div class="local-preview"></div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="section-header d-flex justify-content-between align-items-center">
+                <span>2. Test Result (Min 10 PCBA's)</span>
+                <button type="button" class="btn btn-sm btn-primary" onclick="addRow('testTable')">+ Add Row</button>
+            </div>
+            <div class="row mb-2">
+                <div class="col-md-2">
+                    <input type="number" name="SampleSize" value="@Model.SampleSize" class="form-control form-control-sm" placeholder="Sample Size" />
+                </div>
+            </div>
+            <table class="table table-bordered small" id="testTable">
+                <thead>
+                    <tr>
+                        <th>Defects</th>
+                        <th>Cause</th>
+                        <th>Action</th>
+                        <th>Remarks</th>
+                        <th style="width: 50px;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><input class="form-control form-control-sm defect" /></td>
+                        <td><input class="form-control form-control-sm cause" /></td>
+                        <td><input class="form-control form-control-sm action" /></td>
+                        <td><input class="form-control form-control-sm remark" /></td>
+                        <td><button type="button" class="btn btn-sm btn-link text-danger" onclick="removeRow(this)">×</button></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="mt-2">
+                <div class="existing-photos mb-2">
+                    @if (!string.IsNullOrEmpty(Model.PhotoTestResult))
+                    {
+                        @foreach (var path in Model.PhotoTestResult.Split(','))
+                        {
+                            <div class="photo-wrapper">
+                                <img src="@Url.Action("GetImage", "Fixture", new { fileName = path })" class="preview-img" />
+                                <input type="hidden" name="ExistingPhoto_TestResult" value="@path" />
+                                <span class="remove-preview" onclick="this.parentElement.remove()">×</span>
+                            </div>
+                        }
+                    }
+                </div>
+                <div class="d-flex gap-1 w-50">
+                    <input type="file" name="File_TestResult" class="form-control form-control-sm" accept="image/*" multiple onchange="previewImages(this)" />
+                    <button type="button" class="btn btn-sm btn-info text-white" onclick="openCameraModal('TestResult')"><i class="bi bi-camera"></i></button>
+                </div>
+                <div class="local-preview"></div>
+            </div>
+
+            <div class="section-header d-flex justify-content-between align-items-center">
+                <span>3. Outstanding Issues</span>
+                <button type="button" class="btn btn-sm btn-primary" onclick="addRow('issueTable')">+ Add Row</button>
+            </div>
+            <table class="table table-bordered small" id="issueTable">
+                <thead>
+                    <tr>
+                        <th>Issues</th>
+                        <th>Responsibility</th>
+                        <th>Status</th>
+                        <th>Remarks</th>
+                        <th style="width: 50px;"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><input class="form-control form-control-sm issue" /></td>
+                        <td><input class="form-control form-control-sm resp" /></td>
+                        <td><input class="form-control form-control-sm stat" /></td>
+                        <td><input class="form-control form-control-sm rem" /></td>
+                        <td><button type="button" class="btn btn-sm btn-link text-danger" onclick="removeRow(this)">×</button></td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="mt-2">
+                <div class="existing-photos mb-2">
+                    @if (!string.IsNullOrEmpty(Model.PhotoOutstandingIssues))
+                    {
+                        @foreach (var path in Model.PhotoOutstandingIssues.Split(','))
+                        {
+                            <div class="photo-wrapper">
+                                <img src="@Url.Action("GetImage", "Fixture", new { fileName = path })" class="preview-img" />
+                                <input type="hidden" name="ExistingPhoto_OutstandingIssues" value="@path" />
+                                <span class="remove-preview" onclick="this.parentElement.remove()">×</span>
+                            </div>
+                        }
+                    }
+                </div>
+                <div class="d-flex gap-1 w-50">
+                    <input type="file" name="File_OutstandingIssues" class="form-control form-control-sm" accept="image/*" multiple onchange="previewImages(this)" />
+                    <button type="button" class="btn btn-sm btn-info text-white" onclick="openCameraModal('OutstandingIssues')"><i class="bi bi-camera"></i></button>
+                </div>
+                <div class="local-preview"></div>
+            </div>
+
+            <div class="section-header">4. Conditional & Documentation</div>
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="border p-3 rounded">
+                        <label class="fw-bold small d-block mb-2">Is this a conditional buy-off?</label>
+                        <select name="IsConditionalBuyOff" class="form-select form-select-sm mb-2">
+                            <option value="No" selected="@(!Model.IsConditionalBuyOff)">No</option>
+                            <option value="Yes" selected="@(Model.IsConditionalBuyOff)">Yes</option>
+                        </select>
+                        <div class="existing-photos mb-2">
+                            @if (!string.IsNullOrEmpty(Model.PhotoConditional))
+                            {
+                                @foreach (var path in Model.PhotoConditional.Split(','))
+                                {
+                                    <div class="photo-wrapper">
+                                        <img src="@Url.Action("GetImage", "Fixture", new { fileName = path })" class="preview-img" />
+                                        <input type="hidden" name="ExistingPhoto_Conditional" value="@path" />
+                                        <span class="remove-preview" onclick="this.parentElement.remove()">×</span>
+                                    </div>
+                                }
+                            }
+                        </div>
+                        <div class="d-flex gap-1">
+                            <input type="file" name="File_Conditional" class="form-control form-control-sm" accept="image/*" multiple onchange="previewImages(this)" />
+                            <button type="button" class="btn btn-sm btn-info text-white" onclick="openCameraModal('Conditional')"><i class="bi bi-camera"></i></button>
+                        </div>
+                        <div class="local-preview"></div>
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <div class="border p-3 rounded">
+                        <label class="fw-bold small d-block mb-2">Document Update Checklist</label>
+                        <div class="d-flex flex-wrap gap-3">
+                            <label><input type="checkbox" name="Doc_ControlPlan" value="true" @(Model.Doc_ControlPlan ? "checked" : "")> Control Plan</label>
+                            <label><input type="checkbox" name="Doc_PFMEA" value="true" @(Model.Doc_PFMEA ? "checked" : "")> PFMEA</label>
+                            <label><input type="checkbox" name="Doc_MAI" value="true" @(Model.Doc_MAI ? "checked" : "")> MAI</label>
+                            <label><input type="checkbox" name="Doc_WI" value="true" @(Model.Doc_WI ? "checked" : "")> WI</label>
+                            <label><input type="checkbox" name="Doc_Others" value="true" @(Model.Doc_Others ? "checked" : "")> Others</label>
+                        </div>
+                        <div class="mt-2">
+                            <div class="existing-photos mb-2">
+                                @if (!string.IsNullOrEmpty(Model.PhotoDocument))
+                                {
+                                    @foreach (var path in Model.PhotoDocument.Split(','))
+                                    {
+                                        <div class="photo-wrapper">
+                                            <img src="@Url.Action("GetImage", "Fixture", new { fileName = path })" class="preview-img" />
+                                            <input type="hidden" name="ExistingPhoto_Document" value="@path" />
+                                            <span class="remove-preview" onclick="this.parentElement.remove()">×</span>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                            <div class="d-flex gap-1 mt-2">
+                                <input type="file" name="File_Document" class="form-control form-control-sm" accept="image/*" multiple onchange="previewImages(this)" />
+                                <button type="button" class="btn btn-sm btn-info text-white" onclick="openCameraModal('Document')"><i class="bi bi-camera"></i></button>
+                            </div>
+                            <div class="local-preview"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <label class="fw-bold small">General Remarks</label>
+                <textarea name="GeneralRemarks" class="form-control" rows="3">@Model.GeneralRemarks</textarea>
+            </div>
+
+            <div class="section-header">5. Approvals</div>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="small fw-bold">Manager</label>
+                    <select name="ManagerApprover" class="form-select form-select-sm" required>
+                        <option value="">-- Select Manager --</option>
+                        @foreach (var u in ViewBag.ManagerList)
+                        {
+                            <option value="@u.FullName" selected="@(u.FullName == Model.ManagerApprover)">@u.FullName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="small fw-bold">QA</label>
+                    <select name="QAApprover" class="form-select form-select-sm" required>
+                        <option value="">-- Select QA --</option>
+                        @foreach (var u in ViewBag.QAList)
+                        {
+                            <option value="@u.FullName" selected="@(u.FullName == Model.QAApprover)">@u.FullName</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="small fw-bold">EHS</label>
+                    <select name="EHSApprover" class="form-select form-select-sm" required>
+                        <option value="">-- Select EHS --</option>
+                        @foreach (var u in ViewBag.EHSList)
+                        {
+                            <option value="@u.FullName" selected="@(u.FullName == Model.EHSApprover)">@u.FullName</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-center gap-3 mt-5 border-top pt-4">
+                <button type="submit" name="actionType" value="draft" onclick="prepareJson()" class="btn btn-outline-secondary px-5">SAVE AS DRAFT</button>
+                <button type="submit" name="actionType" value="submit" onclick="prepareJson()" class="btn btn-primary px-5 shadow">SUBMIT FIXTURE BUY OFF</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="cameraModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><i class="bi bi-camera me-2"></i>Capture Fixture Photo</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="stopCamera()"></button>
+            </div>
+            <div class="modal-body p-0 text-center">
+                <video id="video" autoplay playsinline></video>
+                <canvas id="canvas" style="display:none;"></canvas>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="stopCamera()">Cancel</button>
+                <button type="button" class="btn btn-primary btn-lg rounded-pill" onclick="takeSnapshot()">
+                    <i class="bi bi-circle-fill me-1"></i> Snap Photo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>let currentTarget = "";
+        let stream = null;
+        let currentPhotoTargetId = "";
+
+        function openCameraModal(targetName, rowId) {
+            currentTarget = targetName;
+            currentPhotoTargetId = rowId;
+
+            const modal = new bootstrap.Modal(document.getElementById('cameraModal'));
+            modal.show();
+
+            navigator.mediaDevices.getUserMedia({
+                video: { facingMode: "environment" },
+                audio: false
+            })
+            .then(function (s) {
+                stream = s;
+                document.getElementById('video').srcObject = s;
+            })
+            .catch(function (err) {
+                console.error("Camera error:", err);
+                alert("Unable to access camera: " + err);
+            });
+        }
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            const video = document.getElementById('video');
+            if (video) video.srcObject = null;
+        }
+
+        function takeSnapshot() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const context = canvas.getContext('2d');
+
+            if (!video.videoWidth) return;
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            canvas.toBlob(function (blob) {
+                const file = new File([blob], `fixture_${currentTarget}_${Date.now()}.jpg`, { type: "image/jpeg" });
+                const specificRow = document.getElementById(currentPhotoTargetId);
+                if (!specificRow) {
+                    alert("Target row not found!");
+                    return;
+                }
+                const input = specificRow.querySelector('input[type="file"]');
+
+                const dt = new DataTransfer();
+                if (input.files.length > 0) {
+                    for (let i = 0; i < input.files.length; i++) {
+                        dt.items.add(input.files[i]);
+                    }
+                }
+                dt.items.add(file);
+                input.files = dt.files;
+                previewImages(input);
+
+                stopCamera();
+                const modalElement = document.getElementById('cameraModal');
+                const modalInstance = bootstrap.Modal.getInstance(modalElement);
+                if (modalInstance) modalInstance.hide();
+            }, 'image/jpeg', 0.8);
+        }
+        function addPhotoRow(fieldName) {
+            const container = document.querySelector(`#photo_area_${fieldName} .new-photo-inputs`);
+            const uniqueId = `row_${fieldName}_${Date.now()}`;
+
+            const div = document.createElement('div');
+            div.className = "photo-item mb-2 border-top pt-2";
+            div.id = uniqueId;
+            div.innerHTML = `
+                <div class="d-flex gap-1">
+                    <input type="file" name="File_${fieldName}" class="form-control form-control-sm" accept="image/*" multiple onchange="previewImages(this)" />
+                    <button type="button" class="btn btn-sm btn-info text-white" onclick="openCameraModal('${fieldName}', '${uniqueId}')">
+                        <i class="bi bi-camera"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger" onclick="this.parentElement.parentElement.remove()">×</button>
+                </div>
+                <div class="local-preview"></div>
+            `;
+            container.appendChild(div);
+        }
+        function previewImages(input) {
+            const rowContainer = input.closest('.photo-item') || input.closest('td') || input.parentElement.parentElement;
+            const previewArea = rowContainer.querySelector('.local-preview');
+
+            if (previewArea) {
+                previewArea.innerHTML = "";
+                if (input.files && input.files.length > 0) {
+                    if (input.files.length > 10) {
+                        alert("Maksimal 10 foto per baris. Foto selebihnya akan diabaikan.");
+                    }
+
+                    Array.from(input.files).forEach((file, index) => {
+                        const reader = new FileReader();
+                        reader.onload = function (e) {
+                            const div = document.createElement('div');
+                            div.className = 'photo-wrapper';
+                            div.setAttribute('data-index', index);
+                            div.innerHTML = `
+                                <img src="${e.target.result}" class="preview-img" />
+                                <span class="remove-preview" onclick="removeLocalPhoto(this)">×</span>
+                            `;
+                            previewArea.appendChild(div);
+                        }
+                        reader.readAsDataURL(file);
+                    });
+                }
+            }
+        }
+
+        function removeLocalPhoto(span) {
+            const wrapper = span.parentElement;
+            const indexToRemove = parseInt(wrapper.getAttribute('data-index'));
+            const rowContainer = wrapper.closest('.photo-item') || wrapper.closest('td') || wrapper.parentElement.parentElement;
+            const input = rowContainer.querySelector('input[type="file"]');
+            if (input && input.files.length > 0) {
+                const dt = new DataTransfer();
+                const { files } = input;
+                for (let i = 0; i < files.length; i++) {
+                    if (i !== indexToRemove) {
+                        dt.items.add(files[i]);
+                    }
+                }
+                input.files = dt.files;
+            }
+            previewImages(input);
+        }
+
+        function removeLocalPhoto(span) {
+            span.parentElement.remove();
+        }
+        function addRow(tableId) {
+            const table = document.getElementById(tableId).getElementsByTagName('tbody')[0];
+            const lastRow = table.rows[table.rows.length - 1];
+            const newRow = lastRow.cloneNode(true);
+            const inputs = newRow.getElementsByTagName('input');
+            for (let i = 0; i < inputs.length; i++) inputs[i].value = '';
+
+            table.appendChild(newRow);
+        }
+
+        function removeRow(btn) {
+            const tbody = btn.closest('tbody');
+            if (tbody.rows.length > 1) {
+                btn.closest('tr').remove();
+            } else {
+                alert("At least one row is required.");
+            }
+        }
+
+        function prepareJson() {
+            let testData = [];
+            $('#testTable tbody tr').each(function () {
+                let defect = $(this).find('.defect').val();
+                if (defect) {
+                    testData.push({
+                        Defects: defect,
+                        Cause: $(this).find('.cause').val(),
+                        Action: $(this).find('.action').val(),
+                        Remarks: $(this).find('.remark').val()
+                    });
+                }
+            });
+            $('#TestResultsData').val(JSON.stringify(testData));
+            let issueData = [];
+            $('#issueTable tbody tr').each(function () {
+                let issue = $(this).find('.issue').val();
+                if (issue) {
+                    issueData.push({
+                        "Issues": issue,
+                        "Responsibility": $(this).find('.resp').val(),
+                        "Status": $(this).find('.stat').val(),
+                        "Remarks": $(this).find('.rem').val()
+                    });
+                }
+            });
+            $('#OutstandingIssuesData').val(JSON.stringify(issueData));
+        }
+
+        $(document).ready(function() {
+            function calculateCompliance() {
+                const esd = $('#ESDStatus').val();
+                const rohs = $('#RoHSStatus').val();
+                const target = $('#CompliantSpecialCriteria');
+
+                if (esd === "No" || rohs === "No") {
+                    target.val("No");
+                } else if ((esd === "Yes" || esd === "N/A") && (rohs === "Yes" || rohs === "N/A")) {
+                    target.val("Yes");
+                }
+            }
+
+            $('.auto-calc').on('change', calculateCompliance);
+            calculateCompliance();
+        });
+</script>
+}

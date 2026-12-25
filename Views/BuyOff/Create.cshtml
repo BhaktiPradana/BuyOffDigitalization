@@ -1,0 +1,452 @@
+@model BuyOff.Models.BuyOffForm
+@{ViewData["Title"] = "Stencil Buy Off Form";
+}
+
+<style>body { background-color: #f8f9fa; }
+    .buyoff-card { background: white; border-radius: 12px; box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.08); border: none; overflow: hidden; }
+    .card-header-custom { background: #2c3e50; color: white; padding: 1.5rem; text-align: center; }
+    .section-title { border-left: 5px solid #0d6efd; padding-left: 12px; margin: 1.5rem 0 1rem 0; font-weight: 700; color: #2c3e50; text-transform: uppercase; font-size: 0.9rem; }
+    .checklist-box { width: 22px; height: 22px; cursor: pointer; }
+    .preview-img { width: 50px; height: 50px; object-fit: cover; border-radius: 4px; border: 1px solid #dee2e6; margin: 2px; }
+    .photo-wrapper { position: relative; display: inline-block; }
+    .remove-preview { position: absolute; top: -5px; right: -5px; background: red; color: white; border-radius: 50%; width: 16px; height: 16px; font-size: 10px; text-align: center; cursor: pointer; line-height: 14px; }
+    .sig-box { background: #fdfdfd; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; }
+    .local-preview { display: flex; flex-wrap: wrap; gap: 2px; }
+    .modal { z-index: 1060 !important; }
+    .modal-backdrop { z-index: 1050 !important; }
+    .camera-container {
+        position: relative;
+        width: 100%;
+        background: #000;
+        height: 60vh;
+        min-height: 300px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow: hidden;
+    }
+    #video {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    .modal-dialog-centered {
+        margin: 0.5rem;
+        display: flex;
+        align-items: center;
+        min-height: calc(100% - 1rem);
+    }
+
+    @@media (min-width: 576px) {
+        .modal-dialog-centered {
+            margin: 1.75rem auto;
+            max-width: 600px;
+            min-height: calc(100% - 3.5rem);
+        }
+    }
+
+    .modal-footer {
+        background: #fff;
+        padding: 1rem;
+        border-top: 1px solid #dee2e6;
+        z-index: 1070;
+    }
+
+    .btn-capture {
+        width: 70px;
+        height: 70px;
+        border-radius: 50% !important;
+        border: 5px solid #f8f9fa;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        transition: transform 0.2s;
+    }
+
+    .btn-capture:active {
+        transform: scale(0.9);
+    }
+</style>
+<div class="container py-5">
+    <div class="buyoff-card">
+        <div class="card-header-custom">
+            <h3 class="mb-0 fw-bold">STENCIL BUY OFF REPORT</h3>
+            <p class="small mb-0 opacity-75">Quality Assurance Tooling Inspection</p>
+        </div>
+
+        <form asp-action="Save" method="post" enctype="multipart/form-data" class="p-4 p-lg-5">
+            <input type="hidden" name="Id" value="@(Model?.Id ?? 0)" />
+
+            <div class="section-title">General Information</div>
+            <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Customer</label>
+                    <input name="Customer" value="@Model?.Customer" class="form-control form-control-sm shadow-sm" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Model</label>
+                    <input name="ModelName" value="@Model?.ModelName" class="form-control form-control-sm shadow-sm" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Revision</label>
+                    <input name="Revision" value="@Model?.Revision" class="form-control form-control-sm shadow-sm" required />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Vendor Name</label>
+                    <input name="VendorName" value="@Model?.VendorName" class="form-control form-control-sm shadow-sm" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Vendor Ref No</label>
+                    <input name="VendorRefNo" value="@Model?.VendorRefNo" class="form-control form-control-sm shadow-sm" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Fabrication Date</label>
+                    <input type="date" name="FabricationDate" value="@(Model?.FabricationDate?.ToString("yyyy-MM-dd") ?? DateTime.Now.ToString("yyyy-MM-dd"))" class="form-control form-control-sm shadow-sm" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold small">Tooling Type</label>
+                    <select name="ToolingType" class="form-select form-select-sm shadow-sm">
+                        <option value="New" selected="@(Model?.ToolingType == "New")">New</option>
+                        <option value="Replacement" selected="@(Model?.ToolingType == "Replacement")">Replacement</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="section-title mt-5">Inspection Checklist</div>
+            <div class="table-responsive">
+                <table class="table table-hover border align-middle shadow-sm text-center">
+                    <thead class="table-dark">
+                        <tr>
+                            <th class="text-start" style="width: 30%">Item Description</th>
+                            <th style="width: 20%">Result</th>
+                            <th style="width: 15%">PASS / FAIL</th>
+                            <th style="width: 35%">Photo Upload & Camera</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{var checklistItems = new[] {
+                                                ("Artwork", "Artwork (checkplot) from Supplier", "Matching with stencil and PCB"),
+                                                ("OpeningStencil", "Stencil opening/aperture against PCB", "Matching with stencil"),
+                                                ("InspCorrect", "Stencil opening is correct", ""),
+                                                ("FrameNotWarped", "Stencil frame is not warped", ""),
+                                                ("MountingOrient", "Mounting orientation", ""),
+                                                ("NoDamage", "No Damage", ""),
+                                                ("NoScratch", "No Scratch", ""),
+                                                ("NoDented", "No Dented", "")
+                                                };
+                            var photoMetadata = new Dictionary<string, string>();
+                            if (!string.IsNullOrEmpty(Model?.Description))
+                            {
+                                try { photoMetadata = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(Model.Description) ?? new Dictionary<string, string>(); } catch { }
+                            }
+}
+                        @foreach (var item in checklistItems)
+                        {
+                            var resultVal = Model?.GetType().GetProperty("Result_" + item.Item1)?.GetValue(Model, null) ?? item.Item3;
+                            var passVal = (bool)(Model?.GetType().GetProperty("Pass_" + item.Item1)?.GetValue(Model, null) ?? false);
+                            var failVal = (bool)(Model?.GetType().GetProperty("Fail_" + item.Item1)?.GetValue(Model, null) ?? false);
+                            string defaultRowId = "row_default_" + item.Item1;
+
+                            <tr>
+                                <td class="text-start small">
+                                    <span class="fw-bold">@item.Item2</span>
+                                    @if (item.Item1 == "Artwork")
+                                    {
+                                        <ul class="mb-0 mt-1" style="font-size: 0.75rem; list-style-type: disc; padding-left: 20px;">
+                                            <li>fiducial</li>
+                                            <li>opening/aperture</li>
+                                        </ul>
+                                    }
+                                </td>
+                                <td><input name="Result_@item.Item1" class="form-control form-control-sm" value="@resultVal" /></td>
+                                <td>
+                                    <div class="chk-container d-flex justify-content-center gap-3">
+                                        <div class="text-center">
+                                            <input type="checkbox" name="Pass_@item.Item1" value="1" @(passVal ? "checked" : "") class="form-check-input checklist-box chk-pass" onclick="handleCheck(this, 'fail')" />
+                                            <div class="text-success fw-bold" style="font-size: 10px">PASS</div>
+                                        </div>
+                                        <div class="text-center">
+                                            <input type="checkbox" name="Fail_@item.Item1" value="1" @(failVal ? "checked" : "") class="form-check-input checklist-box chk-fail" onclick="handleCheck(this, 'pass')" />
+                                            <div class="text-danger fw-bold" style="font-size: 10px">FAIL</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div id="photo_container_@item.Item1" class="photo-area text-start">
+                                        <div class="existing-photos d-flex flex-wrap gap-1 mb-2">
+                                            @if (photoMetadata.ContainsKey(item.Item1))
+                                            {
+                                                foreach (var path in photoMetadata[item.Item1].Split(',', StringSplitOptions.RemoveEmptyEntries))
+                                                {
+                                                    <div class="photo-wrapper">
+                                                        <img src="@Url.Action("GetImage", "BuyOff", new { fileName = path })" class="preview-img" />
+                                                        <input type="hidden" name="Existing_@item.Item1" value="@path" />
+                                                        <span class="remove-preview" onclick="this.parentElement.remove()">×</span>
+                                                    </div>
+                                                }
+                                            }
+                                        </div>
+
+                                        <div class="new-photo-inputs">
+                                            <div class="photo-item mb-1" id="@defaultRowId">
+                                                <div class="d-flex align-items-center gap-1 mb-1">
+                                                    <input type="file" name="File_@item.Item1" class="form-control form-control-sm" accept="image/*" onchange="previewImage(this)" multiple />
+                                                    <button type="button" class="btn btn-sm btn-info text-white shadow-sm" onclick="openCameraModal('@item.Item1', '@defaultRowId')">
+                                                        <i class="bi bi-camera"></i>
+                                                    </button>
+                                                </div>
+                                                <div class="local-preview"></div>
+                                            </div>
+                                        </div>
+
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-primary fw-bold" onclick="addMorePhotoField('@item.Item1')">
+                                            <i class="bi bi-plus-circle"></i> Add row
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="row mt-4 g-4">
+                <div class="col-lg-7">
+                    <div class="section-title">Stencil Tension (30 - 50 N/cm)</div>
+                    <div class="p-3 border rounded bg-white shadow-sm">
+                        <div class="row g-2">
+                            @for (int i = 1; i <= 5; i++) {
+                                var tVal = Model?.GetType().GetProperty("Tension_" + i)?.GetValue(Model, null);
+                                var pVal = (bool)(Model?.GetType().GetProperty("Pass_Tension_" + i)?.GetValue(Model, null) ?? false);
+                                <div class="col-md-4">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-light fw-bold">P @i</span>
+                                        <input name="Tension_@i" type="number" step="0.1" value="@tVal" class="form-control tension-input">
+                                        <div class="input-group-text bg-white">
+                                            <input type="checkbox" name="Pass_Tension_@i" class="form-check-input mt-0 chk-pass" value="1" @(pVal ? "checked" : "")>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-5">
+                    <div class="section-title">Final Decision</div>
+                    <div class="p-3 border rounded bg-light shadow-sm">
+                        <label class="fw-bold small d-block mb-2">Stencil Qualify to use?</label>
+                        <div class="d-flex gap-4 mb-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="StencilQualify" value="Yes" @(Model?.StencilQualify == "Yes" ? "checked" : "") required>
+                                <label class="form-check-label small">Yes</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="StencilQualify" value="No" @(Model?.StencilQualify == "No" ? "checked" : "")>
+                                <label class="form-check-label small">No</label>
+                            </div>
+                        </div>
+                        <input name="StencilThickness" value="@Model?.StencilThickness" class="form-control form-control-sm" placeholder="Measured Thickness (um)" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="section-title mt-5">Signatures & Approvals</div>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="sig-box">
+                        <label class="fw-bold small d-block mb-2 text-primary">Inspected By</label>
+                        <select name="InspectBy" class="form-select form-select-sm mb-2" required>
+                            <option value="">-- Select --</option>
+                            @foreach (var u in ViewBag.UserList) { <option value="@u.FullName" selected="@(u.FullName == Model?.InspectBy)">@u.FullName</option> }
+                        </select>
+                        <input type="date" name="InspectDate" class="form-control form-control-sm" required value="@(Model?.InspectDate?.ToString("yyyy-MM-dd") ?? DateTime.Now.ToString("yyyy-MM-dd"))" />
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="sig-box">
+                        <label class="fw-bold small d-block mb-2 text-info">Verified By (Engineer)</label>
+                        <select name="VerifiedBy" class="form-select form-select-sm" required>
+                            <option value="">-- Select --</option>
+                            @foreach (var u in ViewBag.EngineerList) { <option value="@u.FullName" selected="@(u.FullName == Model?.VerifiedBy)">@u.FullName</option> }
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="sig-box">
+                        <label class="fw-bold small d-block mb-2 text-success">Approved By (Manager)</label>
+                        <select name="ApprovedBy" class="form-select form-select-sm" required>
+                            <option value="">-- Select --</option>
+                            @foreach (var u in ViewBag.ManagerList) { <option value="@u.FullName" selected="@(u.FullName == Model?.ApprovedBy)">@u.FullName</option> }
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-center gap-3 mt-5 border-top pt-4">
+                <button type="submit" name="actionType" value="draft" class="btn btn-outline-secondary px-5 fw-bold">SAVE AS DRAFT</button>
+                <button type="submit" name="actionType" value="submit" class="btn btn-primary px-5 fw-bold shadow">SUBMIT REPORT</button>
+            </div>
+        </form>
+    </div>
+</div>
+<div class="modal fade" id="cameraModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-dark text-white border-0">
+                <h5 class="modal-title small"><i class="bi bi-camera me-2"></i>TAKE PHOTO - @Model?.ModelName</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="stopCamera()"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="camera-container">
+                    <video id="video" autoplay playsinline muted></video>
+                    <canvas id="canvas" style="display:none;"></canvas>
+                </div>
+            </div>
+            <div class="modal-footer flex-column border-0">
+                <button type="button" id="snap" class="btn btn-danger btn-capture" onclick="takeSnapshot()">
+                    <i class="bi bi-camera-fill"></i>
+                </button>
+                <p class="text-muted small mt-2 mb-0">SNAP PHOTO</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>let currentTarget = "";
+        let stream = null;
+        let cameraModalInstance = null;
+        let currentPhotoContainerId = "";
+     function openCameraModal(targetName, containerId) {
+        currentTarget = targetName;
+        currentPhotoContainerId = containerId;
+        const modalElement = document.getElementById('cameraModal');
+        const oldBackdrops = document.querySelectorAll('.modal-backdrop');
+        oldBackdrops.forEach(b => b.remove());
+        document.body.classList.remove('modal-open');
+        document.body.style.paddingRight = '';
+        if (!cameraModalInstance) {
+            cameraModalInstance = new bootstrap.Modal(modalElement, {
+                backdrop: 'static',
+                keyboard: false
+            });
+        }
+        cameraModalInstance.show();
+        setTimeout(() => {
+            const video = document.getElementById('video');
+            const constraints = {
+                video: { facingMode: "environment" },
+                audio: false
+            };
+            navigator.mediaDevices.getUserMedia(constraints)
+                .then(function(s) {
+                    stream = s;
+                    video.srcObject = s;
+                    video.play();
+                })
+                .catch(function(err) {
+                    console.error("Camera Error: ", err);
+                    alert("Gagal akses kamera: " + err.message);
+                    cameraModalInstance.hide();
+                });
+        }, 450);
+    }
+
+        function stopCamera() {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            stream = null;
+        }
+        const video = document.getElementById('video');
+        if(video) video.srcObject = null;
+        setTimeout(() => {
+            if (!document.querySelector('.modal.show')) {
+                const backdrops = document.querySelectorAll('.modal-backdrop');
+                backdrops.forEach(b => b.remove());
+                document.body.classList.remove('modal-open');
+                document.body.style.overflow = '';
+            }
+        }, 300);
+    }
+
+        function takeSnapshot() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const context = canvas.getContext('2d');
+
+            if (!video.videoWidth) return;
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            canvas.toBlob(function(blob) {
+                const file = new File([blob], `capture_${Date.now()}.jpg`, { type: "image/jpeg" });
+                const specificContainer = document.getElementById(currentPhotoContainerId);
+                const fileInput = specificContainer.querySelector('input[type="file"]');
+
+                const dt = new DataTransfer();
+                if(fileInput.files.length > 0) {
+                    for(let i=0; i<fileInput.files.length; i++) dt.items.add(fileInput.files[i]);
+                }
+                dt.items.add(file);
+                fileInput.files = dt.files;
+
+                previewImage(fileInput);
+
+                stopCamera();
+                bootstrap.Modal.getInstance(document.getElementById('cameraModal')).hide();
+            }, 'image/jpeg', 0.85);
+        }
+
+        function handleCheck(chk, targetType) {
+            const container = chk.closest('.chk-container');
+            if (chk.checked) {
+                const targetSelector = targetType === 'fail' ? '.chk-fail' : '.chk-pass';
+                const target = container.querySelector(targetSelector);
+                if(target) { target.checked = false; $(target).trigger('change'); }
+            }
+        }
+
+        function addMorePhotoField(itemName) {
+            const rowId = 'row_' + Date.now();
+            const container = document.querySelector(`#photo_container_${itemName} .new-photo-inputs`);
+
+            const div = document.createElement('div');
+            div.className = 'photo-item mb-2 border-top pt-2';
+            div.id = rowId;
+            div.innerHTML = `
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <input type="file" name="File_${itemName}" class="form-control form-control-sm" accept="image/*" onchange="previewImage(this)" multiple />
+                    <button type="button" class="btn btn-sm btn-info text-white" onclick="openCameraModal('${itemName}', '${rowId}')">
+                        <i class="bi bi-camera"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.parentElement.parentElement.remove()">×</button>
+                </div>
+                <div class="local-preview"></div>
+            `;
+            container.appendChild(div);
+        }
+
+        function previewImage(input) {
+            let previewArea = input.closest('.photo-item').querySelector('.local-preview');
+            if (previewArea) {
+                previewArea.innerHTML = "";
+                if (input.files) {
+                    Array.from(input.files).forEach(file => {
+                        const reader = new FileReader();
+                        reader.onload = function(e) {
+                            const wrapper = document.createElement('div');
+                            wrapper.className = 'photo-wrapper';
+                            wrapper.innerHTML = `<img src="${e.target.result}" class="preview-img" /><span class="remove-preview" onclick="this.parentElement.remove()">×</span>`;
+                            previewArea.appendChild(wrapper);
+                        }
+                        reader.readAsDataURL(file);
+                    });
+                }
+            }
+        }
+</script>
+}

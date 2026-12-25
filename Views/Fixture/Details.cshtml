@@ -1,0 +1,350 @@
+@model BuyOff.Models.FixtureBuyOffForm
+@using System.Text.Json
+@{ViewData["Title"] = "Details Fixture Buy Off";
+    List<dynamic> testResults = new List<dynamic>();
+    List<dynamic> outstandingIssues = new List<dynamic>();
+
+    try
+    {
+        if (!string.IsNullOrEmpty(Model.TestResultsData))
+            testResults = JsonSerializer.Deserialize<List<dynamic>>(Model.TestResultsData);
+
+        if (!string.IsNullOrEmpty(Model.OutstandingIssuesData))
+            outstandingIssues = JsonSerializer.Deserialize<List<dynamic>>(Model.OutstandingIssuesData);
+    }
+    catch
+    {
+
+    }
+}
+@functions {
+    public Microsoft.AspNetCore.Html.IHtmlContent RenderRobustPhotos(BuyOff.Models.FixtureBuyOffForm model, string fieldPrefix, IUrlHelper urlHelper)
+    {
+        var html = new System.Text.StringBuilder();
+        var photoList = new List<string>();
+        for (int i = 1; i <= 10; i++)
+        {
+            var prop = model.GetType().GetProperty($"{fieldPrefix}_Photo{i}");
+            var val = prop?.GetValue(model, null) as string;
+            if (!string.IsNullOrWhiteSpace(val)) photoList.Add(val);
+        }
+        if (!photoList.Any())
+        {
+            var legacyProp = model.GetType().GetProperty($"Photo{fieldPrefix}");
+            var legacyVal = legacyProp?.GetValue(model, null) as string;
+            if (!string.IsNullOrWhiteSpace(legacyVal))
+            {
+                photoList = legacyVal.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()).ToList();
+            }
+        }
+
+        if (!photoList.Any())
+            return new Microsoft.AspNetCore.Html.HtmlString("<em class='text-muted small'>No photos</em>");
+
+        html.Append("<div class='d-flex gap-2 flex-wrap mt-2'>");
+        foreach (var path in photoList)
+        {
+            var url = urlHelper.Action("GetImage", "Fixture", new { fileName = path });
+            html.Append("<div class='position-relative'>");
+            html.Append($"<a href='{url}' target='_blank' class='d-block'>");
+            html.Append($"<img src='{url}' class='img-thumbnail shadow-sm' style='height:100px; width:100px; object-fit:cover; border: 2px solid #dee2e6;' onerror=\"this.src='/images/no-image.png';\" />");
+            html.Append("</a></div>");
+        }
+        html.Append("</div>");
+
+        return new Microsoft.AspNetCore.Html.HtmlString(html.ToString());
+    }
+}
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="text-dark fw-bold mb-0">Fixture Details: @Model.SerialNumber</h4>
+            @{string fixStatus = Model.Status ?? "DRAFT";
+                string fixBadge = "bg-secondary";
+
+                if (fixStatus == "APPROVED") {
+                    fixBadge = "bg-success";
+                }
+                else if (fixStatus.StartsWith("PENDING")) {
+                    fixBadge = "bg-warning text-dark";
+                    fixStatus = fixStatus.Replace("_", " ");
+                }
+                else if (fixStatus == "SUBMITTED") {
+                    fixBadge = "bg-info text-dark";
+                    fixStatus = "WAITING APPROVAL";
+                }
+}
+            <span class="badge @fixBadge mt-1">
+                Status: @fixStatus
+            </span>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-action="List" class="btn btn-outline-secondary btn-sm">Back to List</a>
+
+            @if (Model.Status == "DRAFT")
+            {
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning btn-sm">
+                    <i class="bi bi-pencil-square"></i> Edit
+                </a>
+            }
+            @if (Model.Originator == User.Identity.Name &&
+                        !User.IsInRole("Manager") &&
+                        !User.IsInRole("EHS") &&
+                        !User.IsInRole("QA"))
+            {
+                <form asp-action="Delete" asp-route-id="@Model.Id" method="post"
+                      onsubmit="return confirm('Hapus data ini secara permanen?');" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i class="bi bi-trash"></i> Delete
+                    </button>
+                </form>
+            }
+
+            <a asp-action="DownloadPdf" asp-route-id="@Model.Id" class="btn btn-danger btn-sm">
+                <i class="bi bi-file-pdf"></i> Download PDF
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body bg-light">
+            <div class="row">
+                <div class="col-md-6 border-end">
+                    <table class="table table-sm table-borderless mb-0">
+                        <tr><td width="40%" class="text-muted">Originator</td><td>: @Model.Originator</td></tr>
+                        <tr><td class="text-muted">Description</td><td>: <strong>@Model.FixtureDescription</strong></td></tr>
+                        <tr><td class="text-muted">Serial Number</td><td>: <span class="badge bg-dark">@Model.SerialNumber</span></td></tr>
+                    </table>
+                </div>
+                <div class="col-md-6">
+                    <table class="table table-sm table-borderless mb-0">
+                        <tr><td width="40%" class="text-muted">Vendor</td><td>: @Model.Vendor</td></tr>
+                        <tr>
+                            <td class="text-muted">Date Created</td>
+                            <td>: @Model.Date.ToString("dd MMM yyyy")</td>
+                        </tr>
+                        <tr>
+                            <td class="text-muted">System Timestamp</td>
+                            <td>: @(Model.CreatedAt.HasValue? Model.CreatedAt.Value.ToString("dd MMM yyyy HH:mm") : "-")</td>
+                        </tr>
+                        <tr><td class="text-muted">Last Update</td><td>: @Model.CreatedAt?.ToString("dd MMM yyyy HH:mm")</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h6 class="fw-bold mt-4"><i class="bi bi-check-circle-fill text-primary"></i> 1. Workmanship & Special Criteria</h6>
+    <div class="table-responsive">
+        <table class="table table-bordered bg-white shadow-sm">
+            <thead class="table-light">
+                <tr>
+                    <th width="35%">Parameter</th>
+                    <th width="25%">Status</th>
+                    <th>Remarks & Photos</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Workmanship Standard</td>
+                    <td>@(Model.CompliantWorkmanship ? "✅ Compliant" : "❌ Not Compliant")</td>
+                    <td>
+                        @Model.RemarksWorkmanship
+                        @RenderRobustPhotos(Model, "Workmanship", Url)
+                    </td>
+                </tr>
+                <tr>
+                    <td>Special Criteria</td>
+                    <td>
+                        @(Model.CompliantSpecialCriteria ? "✅ Compliant" : "❌ Not Compliant")
+                        <div class="small text-muted mt-1">ESD: @Model.ESDStatus | RoHS: @Model.RoHSStatus</div>
+                    </td>
+                    <td>
+                        @Model.RemarksSpecialCriteria
+                        @RenderRobustPhotos(Model, "SpecialCriteria", Url)
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h6 class="fw-bold mt-4"><i class="bi bi-clipboard-data-fill text-info"></i> 2. Test Result (Sample: @Model.SampleSize PCBA's)</h6>
+    <div class="table-responsive">
+        <table class="table table-bordered bg-white shadow-sm">
+            <thead class="table-dark">
+                <tr>
+                    <th>Defects</th>
+                    <th>Cause</th>
+                    <th>Action</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (testResults.Any())
+                {
+                    @foreach (var item in testResults)
+                    {
+                        <tr>
+                            <td>@item.GetProperty("Defects")</td>
+                            <td>@item.GetProperty("Cause")</td>
+                            <td>@item.GetProperty("Action")</td>
+                            <td>@item.GetProperty("Remarks")</td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="4" class="text-center text-muted italic">No test data recorded</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h6 class="fw-bold mt-4"><i class="bi bi-exclamation-triangle-fill text-warning"></i> 3. Outstanding Issues</h6>
+    <div class="table-responsive">
+        <table class="table table-bordered bg-white shadow-sm">
+            <thead class="table-warning">
+                <tr>
+                    <th>Issues</th>
+                    <th>Responsibility</th>
+                    <th>Status</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (outstandingIssues.Any())
+                {
+                    @foreach (var item in outstandingIssues)
+                    {
+                        <tr>
+                            <td>@item.GetProperty("Issues")</td>
+                            <td>@item.GetProperty("Responsibility")</td>
+                            <td>@item.GetProperty("Status")</td>
+                            <td>@item.GetProperty("Remarks")</td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr><td colspan="4" class="text-center text-muted">No outstanding issues</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h6 class="fw-bold mt-4"><i class="bi bi-file-earmark-check-fill text-secondary"></i> 4. Document Update Checklist</h6>
+    <div class="card card-body shadow-sm border-0 mb-4">
+        <div class="d-flex flex-wrap gap-4">
+            <span>@(Model.Doc_ControlPlan ? "✅" : "❌") Control Plan</span>
+            <span>@(Model.Doc_PFMEA ? "✅" : "❌") PFMEA</span>
+            <span>@(Model.Doc_MAI ? "✅" : "❌") MAI</span>
+            <span>@(Model.Doc_WI ? "✅" : "❌") WI</span>
+            <span>@(Model.Doc_Others ? "✅" : "❌") Others</span>
+        </div>
+    </div>
+    <h6 class="fw-bold mt-4"><i class="bi bi-paperclip text-secondary"></i> 3. Additional Attachments</h6>
+    <div class="table-responsive">
+        <table class="table table-bordered bg-white shadow-sm">
+            <thead class="table-light">
+                <tr>
+                    <th width="35%">Section</th>
+                    <th>Remarks / Evidence</th>
+                    <th>Photos</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Test Results Attachment</td>
+                    <td><small>Evidence for PCBA Testing</small></td>
+                    <td>@RenderRobustPhotos(Model, "TestResult", Url)</td>
+                </tr>
+                <tr>
+                    <td>Outstanding Issues</td>
+                    <td><small>See table above</small></td>
+                    <td>@RenderRobustPhotos(Model, "OutstandingIssues", Url)</td>
+                </tr>
+                <tr>
+                    <td>Conditional Buy-Off</td>
+                    <td>@(Model.IsConditionalBuyOff ? "⚠️ YES (Conditional)" : "NO")</td>
+                    <td>@RenderRobustPhotos(Model, "Conditional", Url)</td>
+                </tr>
+                <tr>
+                    <td>Supporting Documents</td>
+                    <td>
+                        <div class="small">
+                            @if (Model.Doc_ControlPlan)
+                            {
+                                <span class="badge bg-light text-dark border">Control Plan</span>
+                            }
+                            @if (Model.Doc_PFMEA)
+                            {
+                                <span class="badge bg-light text-dark border">PFMEA</span>
+                            }
+                            @if (Model.Doc_WI)
+                            {
+                                <span class="badge bg-light text-dark border">WI</span>
+                            }
+                        </div>
+                    </td>
+                    <td>@RenderRobustPhotos(Model, "Document", Url)</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <h6 class="fw-bold mt-4 text-uppercase small text-muted">Approval Progress</h6>
+    <div class="row g-3">
+        @{var approvalRoles = new[] {
+                new { Role = "QA", Name = Model.QAApprover },
+                new { Role = "Manager", Name = Model.ManagerApprover },
+                new { Role = "EHS", Name = Model.EHSApprover }
+                };
+}
+
+        @foreach (var app in approvalRoles)
+        {
+            <div class="col-md-4">
+                <div class="p-3 border rounded shadow-sm bg-white text-center">
+                    <small class="d-block text-muted fw-bold mb-1">@app.Role Approver</small>
+                    <div class="mb-3"><strong>@(string.IsNullOrEmpty(app.Name) ? "Not Assigned" : app.Name)</strong></div>
+
+                    @{bool isDone = false;
+                        if (app.Role == "QA" && Model.QAAppDate != null) isDone = true;
+                        if (app.Role == "Manager" && Model.ManagerAppDate != null) isDone = true;
+                        if (app.Role == "EHS" && Model.EHSAppDate != null) isDone = true;
+}
+
+                    @if (User.IsInRole(app.Role) && !isDone && (Model.Status != "DRAFT" && Model.Status != "APPROVED"))
+                    {
+                        <form asp-action="Approve" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="formId" value="@Model.Id" />
+                            <button type="submit" class="btn btn-primary btn-sm w-100 shadow-sm fw-bold">
+                                <i class="bi bi-check-circle-fill"></i> Approve as @app.Role
+                            </button>
+                        </form>
+                    }
+                    else if (isDone)
+                    {
+                        <div class="py-1">
+                            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3">
+                                <i class="bi bi-patch-check-fill"></i> Verified
+                            </span>
+                            <div class="extra-small text-muted mt-1">
+                                @{var d = app.Role == "QA" ? Model.QAAppDate : (app.Role == "Manager" ? Model.ManagerAppDate : Model.EHSAppDate);
+}
+                                @d?.ToString("dd MMM yyyy HH:mm")
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <span class="badge bg-light text-secondary border rounded-pill px-3">
+                            <i class="bi bi-hourglass-split"></i> Pending
+                        </span>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>

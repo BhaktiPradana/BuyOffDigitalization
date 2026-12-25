@@ -1,0 +1,102 @@
+@model IEnumerable<BuyOff.Models.BuyOffForm>
+@{ViewData["Title"] = "Dashboard Buy Off";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold text-dark mb-0">Buy Off Dashboard</h3>
+            <p class="text-muted small">Manage and review tooling qualification requests</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a asp-controller="BuyOff" asp-action="Create" class="btn btn-primary shadow-sm px-4">
+                <i class="bi bi-plus-lg"></i> New Request
+            </a>
+        </div>
+    </div>
+    @foreach (var group in Model.GroupBy(x => x.ToolingType ?? "Fixture"))
+    {
+        <div class="mb-5">
+            <h5 class="fw-bold mb-3 text-secondary"><i class="bi bi-tag-fill"></i> @group.Key List</h5>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th class="ps-3" style="width: 150px;">Date</th>
+                                    <th>Customer / Model</th>
+                                    <th>Created By</th>
+                                    <th>Status</th>
+                                    <th class="text-center" style="width: 200px;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in group)
+                                {
+                                    <tr>
+                                        <td class="ps-3 text-muted">@item.CreatedAt.ToString("dd MMM yyyy")</td>
+                                        <td>
+                                            <div class="fw-bold text-primary">@item.ModelName</div>
+                                            <div class="small text-secondary">@item.Customer (@item.Revision)</div>
+                                        </td>
+                                        <td>
+                                            <div class="small fw-bold">@(item.CreatedByFullName ?? item.CreatedBy)</div>
+                                        </td>
+                                        <td>
+                                            @if (item.Status?.ToUpper() == "APPROVED")
+                                            {
+                                                <span class="badge bg-success rounded-pill px-3"><i class="bi bi-check-all"></i> Approved</span>
+                                            }
+                                            else if (item.Status != null && item.Status.ToUpper().Contains("PENDING"))
+                                            {
+                                                <span class="badge bg-warning text-dark rounded-pill px-3">
+                                                    <i class="bi bi-clock-history"></i> @item.Status.Replace("_", " ")
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary rounded-pill px-3">Draft</span>
+                                            }
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="d-flex justify-content-center gap-2">
+                                                <a asp-controller="BuyOff" asp-action="Preview" asp-route-id="@item.Id"
+                                                   target="_blank"
+                                                   class="btn btn-sm btn-outline-danger px-2 shadow-sm" title="PDF Preview">
+                                                    <i class="bi bi-file-earmark-pdf"></i>
+                                                </a>
+                                                @if (item.Status?.ToUpper() != "APPROVED")
+                                                {
+                                                    <a asp-controller="BuyOff" asp-action="Edit" asp-route-id="@item.Id"
+                                                       class="btn btn-sm btn-warning px-2 shadow-sm" title="Edit">
+                                                        <i class="bi bi-pencil-square"></i>
+                                                    </a>
+
+                                                    <form asp-controller="BuyOff" asp-action="Delete" asp-route-id="@item.Id" method="post"
+                                                          onsubmit="return confirm('Apakah Anda yakin ingin menghapus data ini?');" class="d-inline">
+                                                        <button type="submit" class="btn btn-sm btn-danger px-2 shadow-sm" title="Delete">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </form>
+                                                }
+                                                @if ((User.IsInRole("Engineer") && item.Status == "PENDING_ENGINEER") ||
+                                                     (User.IsInRole("Manager") && item.Status == "PENDING_MANAGER"))
+                                                {
+                                                    <div class="spinner-grow spinner-grow-sm text-danger" role="status">
+                                                        <span class="visually-hidden">Loading...</span>
+                                                    </div>
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
